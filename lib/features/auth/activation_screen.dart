@@ -23,6 +23,10 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
     defaultValue: 'http://10.0.2.2:8000',
   );
 
+  // "Ubah alamat server" dan "Pakai kode cafe" hanya untuk pengembangan/uji.
+  // Untuk menampilkannya: --dart-define=JAYA_ADVANCED=true
+  static const _showAdvanced = bool.fromEnvironment('JAYA_ADVANCED');
+
   final _url = TextEditingController(text: _defaultServer);
   final _code = TextEditingController();
   final _slug = TextEditingController();
@@ -188,24 +192,26 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
                           )
                         : const Text('Aktifkan'),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (!_useCafeCode)
+                  if (_showAdvanced) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (!_useCafeCode)
+                          TextButton(
+                            onPressed: () => setState(() => _advanced = !_advanced),
+                            child: Text(_advanced ? 'Sembunyikan alamat server' : 'Ubah alamat server'),
+                          ),
                         TextButton(
-                          onPressed: () => setState(() => _advanced = !_advanced),
-                          child: Text(_advanced ? 'Sembunyikan alamat server' : 'Ubah alamat server'),
+                          onPressed: () => setState(() {
+                            _useCafeCode = !_useCafeCode;
+                            _error = null;
+                          }),
+                          child: Text(_useCafeCode ? 'Pakai kode aktivasi' : 'Pakai kode cafe'),
                         ),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _useCafeCode = !_useCafeCode;
-                          _error = null;
-                        }),
-                        child: Text(_useCafeCode ? 'Pakai kode aktivasi' : 'Pakai kode cafe'),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Center(
                     child: TextButton(

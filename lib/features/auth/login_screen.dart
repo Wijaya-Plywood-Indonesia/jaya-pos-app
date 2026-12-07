@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../core/beta_label.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api.dart';
@@ -168,6 +169,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final cafeName = cafe?.name ?? 'Mawra POS';
 
     return Scaffold(
+      bottomNavigationBar: const BetaLabel(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

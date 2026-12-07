@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -20,15 +22,20 @@ int _compare(String a, String b) {
   return 0;
 }
 
-/// Tanya server versi terbaru. Gagal (offline, dll) = diam saja.
+/// Tanya server versi terbaru. Gagal (offline, dll) = diam saja untuk kasir,
+/// alasannya hanya dicatat di log.
 Future<void> checkForUpdate(BuildContext context) async {
   try {
     final res = await Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 6),
-      receiveTimeout: const Duration(seconds: 6),
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 8),
+      responseType: ResponseType.plain,
+      headers: {'Accept': 'application/json'},
     )).get('$_server/api/v1/app-version');
 
-    final data = res.data as Map;
+    final raw = res.data;
+    final data = (raw is String ? jsonDecode(raw) : raw) as Map;
+
     final latest = (data['latest'] ?? '').toString();
     final min = (data['min'] ?? '0.0.0').toString();
     final url = data['url']?.toString();
@@ -38,6 +45,7 @@ Future<void> checkForUpdate(BuildContext context) async {
     final current = (await PackageInfo.fromPlatform()).version;
     final mustUpdate = _compare(current, min) < 0;
     final canUpdate = _compare(current, latest) < 0;
+    debugPrint('Cek pembaruan: terpasang $current, terbaru $latest, minimum $min');
     if (!canUpdate && !mustUpdate) return;
     if (!context.mounted) return;
 
@@ -64,7 +72,8 @@ Future<void> checkForUpdate(BuildContext context) async {
         ),
       ),
     );
-  } catch (_) {
+  } catch (e) {
     // Offline atau server bermasalah: lewati, jangan ganggu kasir.
+    debugPrint('Cek pembaruan gagal: $e');
   }
 }

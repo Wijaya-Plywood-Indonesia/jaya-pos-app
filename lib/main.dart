@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme.dart';
 import 'core/theme_mode.dart';
+import 'core/update_check.dart';
 import 'data/local_db.dart';
 import 'data/session_store.dart';
 import 'features/auth/activation_screen.dart';
@@ -51,12 +52,49 @@ class JayaApp extends ConsumerWidget {
   }
 }
 
-// Menentukan layar berdasarkan status: belum aktivasi, belum login, atau sudah login
-class Gate extends ConsumerWidget {
+// Menentukan layar berdasarkan status: belum aktivasi, belum login, atau sudah login.
+// Juga mengecek pembaruan saat aplikasi dibuka dan saat kembali dari latar belakang.
+class Gate extends ConsumerStatefulWidget {
   const Gate({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<Gate> createState() => _GateState();
+}
+
+class _GateState extends ConsumerState<Gate> with WidgetsBindingObserver {
+  DateTime? _lastCheck;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  void _check() {
+    final last = _lastCheck;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(hours: 6)) {
+      return;
+    }
+    if (!mounted) return;
+    _lastCheck = DateTime.now();
+    checkForUpdate(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
 
     return session.when(

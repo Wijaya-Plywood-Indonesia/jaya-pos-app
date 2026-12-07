@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/beta_label.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -96,6 +97,7 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: const BetaLabel(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

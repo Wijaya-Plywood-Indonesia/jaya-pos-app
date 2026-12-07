@@ -23,7 +23,7 @@ if ($Universal) {
     flutter build apk --release --dart-define=JAYA_SERVER_URL=$Server
     if ($LASTEXITCODE -ne 0) { throw "Build gagal, lihat pesan error di atas." }
 
-    $target = Join-Path $dist "Mawra-POS-v$version.apk"
+    $target = Join-Path $dist "Mawra-POS-Beta-v$version.apk"
     Copy-Item "$src\app-release.apk" $target -Force
     Write-Host "OK  $target"
     Write-Host ""
@@ -35,10 +35,10 @@ else {
 
     Get-ChildItem "$src\app-*-release.apk" | ForEach-Object {
         $abi = $_.Name -replace '^app-(.+)-release\.apk$', '$1'
-        $target = Join-Path $dist "Mawra-POS-v$version-$abi.apk"
+        $target = Join-Path $dist "Mawra-POS-Beta-v$version-$abi.apk"
         Copy-Item $_.FullName $target -Force
         Write-Host "OK  $target"
     }
     Write-Host ""
-    Write-Host "Untuk HP Android modern pakai file: Mawra-POS-v$version-arm64-v8a.apk"
+    Write-Host "Untuk HP Android modern pakai file: Mawra-POS-Beta-v$version-arm64-v8a.apk"
 }

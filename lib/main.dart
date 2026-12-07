@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/api.dart';
 import 'core/theme.dart';
 import 'core/theme_mode.dart';
 import 'core/update_check.dart';
@@ -15,6 +17,11 @@ import 'features/session/session_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Versi aplikasi dikirim ke server di setiap permintaan (header X-App-Version)
+  try {
+    Api.appVersion = (await PackageInfo.fromPlatform()).version;
+  } catch (_) {}
 
   final prefs = await SharedPreferences.getInstance();
   final store = SessionStore(prefs, const FlutterSecureStorage());

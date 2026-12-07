@@ -25,9 +25,16 @@ class Api {
             baseUrl: '${baseUrl.replaceAll(RegExp(r'/+$'), '')}/api/v1',
             connectTimeout: const Duration(seconds: 10),
             receiveTimeout: const Duration(seconds: 20),
-            headers: {'Accept': 'application/json'},
+            headers: {
+              'Accept': 'application/json',
+              // Versi aplikasi, supaya super admin tahu tablet mana yang masih versi lama
+              if (appVersion != null) 'X-App-Version': appVersion!,
+            },
           ),
         );
+
+  /// Diisi sekali saat aplikasi mulai (lihat main.dart), mis. "1.1.4".
+  static String? appVersion;
 
   final Dio _dio;
   final String? token;
@@ -58,7 +65,7 @@ class Api {
       if (status == 401) {
         throw ApiException('Sesi berakhir. Silakan masuk lagi.', status: 401);
       }
-            if (status == 429) {
+      if (status == 429) {
         // Laravel menyertakan sisa detik di header Retry-After
         final secs = int.tryParse(e.response?.headers.value('retry-after') ?? '') ?? 60;
         throw RateLimitedException(DateTime.now().add(Duration(seconds: secs)));

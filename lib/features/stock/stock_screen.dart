@@ -95,7 +95,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                           selectedColor: accent,
                           labelStyle: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: view == key ? Colors.white : null,
+                            color: view == key ? AppColors.onAccent(context) : null,
                           ),
                           onSelected: (_) => setState(() => _view = key),
                         ),

@@ -142,7 +142,7 @@ class _FilterChip extends StatelessWidget {
       selectedColor: accent,
       labelStyle: TextStyle(
         fontWeight: FontWeight.w600,
-        color: selected ? Colors.white : null,
+        color: selected ? AppColors.onAccent(context) : null,
       ),
       onSelected: (_) => onTap(),
     );

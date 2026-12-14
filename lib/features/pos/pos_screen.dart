@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import '../../data/order_models.dart';
 import '../session/online_controller.dart';
 import '../session/session_controller.dart';
 import '../stock/stock_controller.dart';
+import 'bills_controller.dart';
+import 'bills_sheet.dart';
 import 'cart_controller.dart';
 import 'cart_panel.dart';
 import 'option_sheet.dart';
@@ -28,7 +31,8 @@ class PosScreen extends ConsumerStatefulWidget {
   ConsumerState<PosScreen> createState() => _PosScreenState();
 }
 
-class _PosScreenState extends ConsumerState<PosScreen> {
+class _PosScreenState extends ConsumerState<PosScreen> with WidgetsBindingObserver {
+  Timer? _auto;
   late Future<MenuResult> _menu;
   final _search = TextEditingController();
   int? _categoryId;
@@ -38,10 +42,52 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   void initState() {
     super.initState();
     _menu = _load();
+    WidgetsBinding.instance.addObserver(this);
+
+    // Cek perubahan dari web tiap beberapa detik (ringan: hanya membandingkan kode versi menu).
+    // Menu diunduh ulang hanya bila ada yang berubah, jadi harga, opsi, dan stok langsung ikut.
+    _auto = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) _poll();
+    });
+  }
+
+  String? _ver;
+  bool _polling = false;
+  bool _legacy = false;
+  int _tick = 0;
+
+  Future<void> _poll() async {
+    final s = ref.read(sessionProvider).value;
+    if (_polling || s == null || s.offline || s.token == null || s.baseUrl == null) return;
+
+    _polling = true;
+    try {
+      final json = await Api(s.baseUrl!, token: s.token).get('/menu-version');
+      final v = json['v']?.toString();
+
+      if (v != null && _ver != null && v != _ver) await _refreshSilently();
+      if (v != null) _ver = v;
+    } catch (e) {
+      // Server belum punya rute versi menu: cadangannya unduh ulang menu tiap 10 detik
+      if (e is ApiException && e.status == 404) {
+        _legacy = true;
+        if (++_tick % 2 == 0) await _refreshSilently();
+      }
+      // Selain itu (offline atau server sibuk): coba lagi pada putaran berikutnya
+    } finally {
+      _polling = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) _poll();
   }
 
   @override
   void dispose() {
+    _auto?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
     super.dispose();
   }
@@ -59,6 +105,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (!s.offline) {
       ref.read(onlineProvider.notifier).report(!result.fromCache);
       if (!result.fromCache) {
+        // Harga di pesanan aktif ikut harga menu terbaru
+        ref.read(cartProvider.notifier).syncWith(result.data);
+
         // Perbarui hash PIN kasir untuk login offline berikutnya
         ref.read(sessionProvider.notifier).refreshOfflineStaff();
         ref.read(sessionProvider.notifier).refreshCafe();
@@ -121,12 +170,33 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     }
   }
 
+  /// Sisa porsi per menu yang dibatasi stok bahan (stok server dikurangi penjualan lokal).
+  Map<int, int> _limits(MenuData data) {
+    final sold = ref.read(soldLocalProvider);
+
+    return {
+      for (final p in data.products)
+        if (p.portions != null) p.id: math.max(0, p.portions! - (sold[p.id] ?? 0)),
+    };
+  }
+
   Future<void> _pay(MenuData data) async {
     final cart = ref.read(cartProvider);
 
     if (cart.isEmpty) {
       showToast(context, 'Pesanan masih kosong', warn: true);
       return;
+    }
+
+    // Jumlah di pesanan tidak boleh melebihi sisa stok (misalnya setelah membuka bill lama)
+    final limits = _limits(data);
+    for (final e in limits.entries) {
+      final qty = cart.lines.where((l) => l.productId == e.key).fold<int>(0, (s, l) => s + l.qty);
+      if (qty > e.value) {
+        final name = cart.lines.firstWhere((l) => l.productId == e.key).name;
+        showToast(context, 'Stok $name hanya cukup untuk ${e.value} porsi', warn: true);
+        return;
+      }
     }
 
     final table = data.tables.where((t) => t.id == cart.tableId).firstOrNull;
@@ -155,6 +225,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           child: CartPanel(
             tables: data.tables,
             discounts: data.discounts,
+            limits: _limits(data),
             onClose: () => Navigator.pop(ctx),
             onPay: () {
               Navigator.pop(ctx);
@@ -248,6 +319,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 child: CartPanel(
                   tables: data.tables,
                   discounts: data.discounts,
+                  limits: _limits(data),
                   onPay: () => _pay(data),
                 ),
               ),
@@ -262,7 +334,13 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               left: 10,
               right: 10,
               bottom: 10,
-              child: _CartBar(onTap: () => _openCartSheet(data)),
+              child: _CartBar(
+                onTap: () => _openCartSheet(data),
+                onBills: () async {
+                  final opened = await showBillsSheet(context, tables: data.tables);
+                  if (opened == true && mounted) _openCartSheet(data);
+                },
+              ),
             ),
           ],
         );
@@ -415,7 +493,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         selectedColor: accent,
         labelStyle: TextStyle(
           fontWeight: FontWeight.w600,
-          color: selected ? Colors.white : null,
+          color: selected ? AppColors.onAccent(context) : null,
         ),
         onSelected: (_) => onTap(),
       ),
@@ -425,14 +503,51 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
 /// Tombol "Lihat pesanan" di bawah katalog (hanya HP, hanya bila keranjang berisi).
 class _CartBar extends ConsumerWidget {
-  const _CartBar({required this.onTap});
+  const _CartBar({required this.onTap, required this.onBills});
 
   final VoidCallback onTap;
+  final VoidCallback onBills;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(cartProvider.select((c) => c.count));
-    if (count == 0) return const SizedBox.shrink();
+    final bills = ref.watch(billCountProvider);
+
+    // Pesanan kosong tapi ada bill tersimpan: tombol untuk membukanya
+    if (count == 0) {
+      if (bills == 0) return const SizedBox.shrink();
+
+      final color = Theme.of(context).colorScheme.primary;
+
+      return Material(
+        color: AppColors.card(context),
+        elevation: 6,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onBills,
+          child: Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                Icon(Icons.bookmark, color: color, size: 20),
+                Text(
+                  '$bills bill tersimpan · Buka',
+                  style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     final total = ref.watch(cartTotalsProvider).total;
     final accent = Theme.of(context).colorScheme.primary;
@@ -460,7 +575,7 @@ class _CartBar extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.onAccent(context),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -472,10 +587,10 @@ class _CartBar extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const Text(
+                  Text(
                     'Lihat pesanan',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.onAccent(context),
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -484,8 +599,8 @@ class _CartBar extends ConsumerWidget {
               ),
               Text(
                 rp(total),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: AppColors.onAccent(context),
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),

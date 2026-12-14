@@ -6,17 +6,20 @@ import '../../core/format.dart';
 import '../../core/sheet.dart';
 import '../../core/theme.dart';
 import '../../data/bill_repository.dart';
+import '../../data/models.dart';
 import 'bills_controller.dart';
 import 'cart_controller.dart';
 import 'pos_widgets.dart';
 
 /// Daftar bill tersimpan. Mengembalikan true bila sebuah bill dibuka ke keranjang.
-Future<bool?> showBillsSheet(BuildContext context) {
-  return showAppSheet<bool>(context, (_) => const BillsSheet());
+Future<bool?> showBillsSheet(BuildContext context, {List<DiningTableInfo> tables = const []}) {
+  return showAppSheet<bool>(context, (_) => BillsSheet(tables: tables));
 }
 
 class BillsSheet extends ConsumerWidget {
-  const BillsSheet({super.key});
+  const BillsSheet({super.key, this.tables = const []});
+
+  final List<DiningTableInfo> tables;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -54,7 +57,7 @@ class BillsSheet extends ConsumerWidget {
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [for (final b in list) _BillRow(bill: b)],
+            children: [for (final b in list) _BillRow(bill: b, tables: tables)],
           );
         },
       ),
@@ -63,9 +66,10 @@ class BillsSheet extends ConsumerWidget {
 }
 
 class _BillRow extends ConsumerWidget {
-  const _BillRow({required this.bill});
+  const _BillRow({required this.bill, required this.tables});
 
   final SavedBill bill;
+  final List<DiningTableInfo> tables;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -99,7 +103,14 @@ class _BillRow extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
             ),
             onPressed: () async {
-              // Digabung ke pesanan aktif, lalu bill-nya dihapus dari daftar
+              // Pesanan aktif yang belum kosong disimpan dulu sebagai bill, supaya tidak hilang
+              final current = ref.read(cartProvider);
+              if (!current.isEmpty) {
+                final table = tables.where((t) => t.id == current.tableId).firstOrNull;
+                await ref.read(billsProvider.notifier).save(cart: current, table: table);
+              }
+
+              // Isi pesanan diganti dengan bill ini (tidak digabung), lalu bill-nya dihapus dari daftar
               ref.read(cartProvider.notifier).restore(bill);
               await ref.read(billsProvider.notifier).remove(bill.id);
 

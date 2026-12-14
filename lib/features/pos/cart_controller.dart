@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/bill_repository.dart';
+import '../../data/models.dart';
 import '../../data/order_models.dart';
 import '../session/session_controller.dart';
 
@@ -113,29 +114,66 @@ class CartController extends Notifier<CartState> {
 
   void setName(String name) => state = state.copyWith(customerName: name);
 
-  /// Buka bill tersimpan: barisnya digabung ke pesanan aktif (menu yang sama
-  /// dijumlahkan), jenis pesanan, meja, dan nama pelanggan mengikuti bill.
+  MenuData? _menu;
+
+  /// Samakan harga di pesanan dengan menu terbaru dari server (harga menu atau opsi yang diubah di web).
+  void syncWith(MenuData data) {
+    _menu = data;
+    _reprice();
+  }
+
+  void _reprice() {
+    final data = _menu;
+    if (data == null || state.lines.isEmpty) return;
+
+    final products = {for (final p in data.products) p.id: p};
+    final options = {
+      for (final g in data.optionGroups)
+        for (final o in g.options) o.id: o,
+    };
+
+    var changed = false;
+
+    final lines = state.lines.map((l) {
+      final p = products[l.productId];
+      if (p == null) return l;
+
+      final opts = l.options.map((o) {
+        final fresh = options[o.optionId];
+        if (fresh == null) return o;
+        if (fresh.extraPrice == o.extraPrice && fresh.name == o.name) return o;
+
+        changed = true;
+        return SelectedOption(optionId: o.optionId, name: fresh.name, extraPrice: fresh.extraPrice);
+      }).toList();
+
+      if (p.price == l.basePrice && p.name == l.name && !changed) return l;
+
+      changed = true;
+      return CartLine(
+        productId: l.productId,
+        name: p.name,
+        basePrice: p.price,
+        qty: l.qty,
+        options: opts,
+        note: l.note,
+      );
+    }).toList();
+
+    if (changed) state = state.copyWith(lines: lines);
+  }
+
+  /// Buka bill tersimpan: pesanan aktif diganti persis dengan isi bill (tidak digabung).
+  /// Pemanggil menyimpan dulu pesanan aktif yang belum kosong sebagai bill baru.
   void restore(SavedBill bill) {
-    final lines = [...state.lines];
-
-    for (final l in bill.lines) {
-      final i = lines.indexWhere((x) => x.key == l.key);
-
-      if (i >= 0) {
-        lines[i] = lines[i].copyWith(qty: lines[i].qty + l.qty);
-      } else {
-        lines.add(l);
-      }
-    }
-
     state = CartState(
-      lines: lines,
+      lines: [...bill.lines],
       type: bill.type,
       tableId: bill.tableId,
       customerName: bill.customerName ?? '',
-      // Seperti di mockup: bill tanpa diskon tidak menghapus diskon yang sedang dipakai
-      discount: bill.discount ?? state.discount,
+      discount: bill.discount,
     );
+    _reprice();
   }
 
   /// Kosongkan pesanan. Jenis pesanan (Dine In / Take Away) tetap dipertahankan.

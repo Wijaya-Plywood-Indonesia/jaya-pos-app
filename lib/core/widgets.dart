@@ -22,7 +22,7 @@ class BrandMark extends StatelessWidget {
       child: Text(
         letter,
         style: TextStyle(
-          color: Colors.white,
+          color: AppColors.onAccent(context),
           fontWeight: FontWeight.w800,
           fontSize: size * 0.45,
         ),
@@ -72,7 +72,7 @@ class Avatar extends StatelessWidget {
       child: Text(
         initialOf(name),
         style: TextStyle(
-          color: Colors.white,
+          color: owner ? Colors.white : AppColors.onAccent(context),
           fontWeight: FontWeight.w700,
           fontSize: size * 0.4,
         ),

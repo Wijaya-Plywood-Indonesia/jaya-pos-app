@@ -65,7 +65,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         selectedColor: accent,
                         labelStyle: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: _period == key ? Colors.white : null,
+                          color: _period == key ? AppColors.onAccent(context) : null,
                         ),
                         onSelected: (_) => setState(() => _period = key),
                       ),
@@ -401,7 +401,8 @@ class _ChartCard extends StatelessWidget {
 
     final maxValue = data.series.map((p) => p.value).reduce(math.max);
     final labelEvery = math.max(1, (data.series.length / 10).ceil());
-    final accent = Theme.of(context).colorScheme.primary;
+    // Warna batang tetap, tidak ikut warna tema cafe
+    const accent = Color(0xFF3B82F6);
     final showValues = data.series.length <= 8;
     const barArea = 110.0;
 

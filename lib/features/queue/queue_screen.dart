@@ -96,7 +96,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
                           selectedColor: accent,
                           labelStyle: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: _tab == key ? Colors.white : null,
+                            color: _tab == key ? AppColors.onAccent(context) : null,
                           ),
                           onSelected: (_) => setState(() => _tab = key),
                         ),

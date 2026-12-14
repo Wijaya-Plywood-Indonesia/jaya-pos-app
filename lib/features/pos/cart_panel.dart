@@ -21,8 +21,12 @@ class CartPanel extends ConsumerWidget {
     required this.tables,
     required this.onPay,
     this.discounts = const [],
+    this.limits = const {},
     this.onClose,
   });
+
+  /// Batas porsi per menu (productId -> sisa porsi) menurut stok bahan. Menu tanpa batas tidak ada di sini.
+  final Map<int, int> limits;
 
   final List<DiningTableInfo> tables;
 
@@ -110,7 +114,7 @@ class CartPanel extends ConsumerWidget {
                 ),
                 _BillsButton(
                   onTap: () async {
-                    final opened = await showBillsSheet(context);
+                    final opened = await showBillsSheet(context, tables: tables);
                     if (opened == true && context.mounted) showToast(context, 'Bill dibuka');
                   },
                 ),
@@ -152,7 +156,7 @@ class CartPanel extends ConsumerWidget {
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     itemCount: cart.lines.length,
-                    itemBuilder: (_, i) => _LineRow(line: cart.lines[i]),
+                    itemBuilder: (_, i) => _LineRow(line: cart.lines[i], limits: limits),
                   ),
           ),
           Container(
@@ -270,14 +274,27 @@ class _SumRow extends StatelessWidget {
 }
 
 class _LineRow extends ConsumerWidget {
-  const _LineRow({required this.line});
+  const _LineRow({required this.line, required this.limits});
 
   final CartLine line;
+  final Map<int, int> limits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accent = Theme.of(context).colorScheme.primary;
     final opts = line.optionsLabel;
+
+    // Tambah porsi dibatasi sisa stok bahan, dihitung dari semua baris menu yang sama
+    var max = 99;
+    final limit = limits[line.productId];
+    if (limit != null) {
+      final others = ref
+          .watch(cartProvider)
+          .lines
+          .where((l) => l.productId == line.productId && l.key != line.key)
+          .fold<int>(0, (s, l) => s + l.qty);
+      max = (limit - others).clamp(line.qty, 99);
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -316,6 +333,7 @@ class _LineRow extends ConsumerWidget {
           ),
           QtyStepper(
             value: line.qty,
+            max: max,
             onChanged: (v) => ref.read(cartProvider.notifier).setQty(line.key, v),
           ),
         ],
@@ -525,8 +543,8 @@ class _BillsButton extends ConsumerWidget {
                 ),
                 child: Text(
                   '$count',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.onAccent(context),
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                   ),

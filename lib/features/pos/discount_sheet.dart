@@ -268,7 +268,7 @@ class _PickRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : null,
+                    color: selected ? AppColors.onAccent(context) : null,
                   ),
                 ),
               ),
@@ -278,7 +278,7 @@ class _PickRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white70 : AppColors.muted(context),
+                    color: selected ? AppColors.onAccent(context).withValues(alpha: 0.7) : AppColors.muted(context),
                   ),
                 ),
             ],

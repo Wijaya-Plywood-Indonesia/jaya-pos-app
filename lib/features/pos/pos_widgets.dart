@@ -75,7 +75,7 @@ class PickButton extends StatelessWidget {
                   fontSize: 13,
                   height: 1.25,
                   fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : null,
+                  color: selected ? AppColors.onAccent(context) : null,
                 ),
               ),
               if (sub != null)
@@ -85,7 +85,7 @@ class PickButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white70 : AppColors.muted(context),
+                    color: selected ? AppColors.onAccent(context).withValues(alpha: 0.7) : AppColors.muted(context),
                   ),
                 ),
             ],

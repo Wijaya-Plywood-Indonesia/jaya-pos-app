@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,10 +42,36 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
+  Timer? _watch;
+  bool _busy = false;
+
+  /// Pengaturan cafe (warna tema, pajak, struk) dimuat ulang berkala di semua halaman,
+  /// supaya perubahan dari web langsung terlihat tanpa refresh manual.
+  Future<void> _watchCafe() async {
+    final s = ref.read(sessionProvider).value;
+    if (_busy || s == null || s.offline || s.token == null || s.baseUrl == null) return;
+
+    _busy = true;
+    try {
+      await ref.read(sessionProvider.notifier).refreshCafe();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _watch?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+
+    _watch = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted) _watchCafe();
+    });
 
     // Aplikasi dibuka atau akun masuk: kirim yang tertunda, termasuk yang sempat ditolak
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -303,7 +331,7 @@ class _NavItem extends StatelessWidget {
                     color: active ? primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(icon, size: 19, color: active ? Colors.white : _navIdle),
+                  child: Icon(icon, size: 19, color: active ? AppColors.onAccent(context) : _navIdle),
                 ),
                 if (badge > 0)
                   Positioned(

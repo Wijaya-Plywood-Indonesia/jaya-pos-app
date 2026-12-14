@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/beta_label.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -97,7 +97,6 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      bottomNavigationBar: const BetaLabel(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -145,6 +144,7 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
                       autocorrect: false,
                       enableSuggestions: false,
                       textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [_CodeFormatter()],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
                       style: const TextStyle(
@@ -227,6 +227,28 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Kode aktivasi XXXX-XXXX: huruf besar, tanda "-" muncul sendiri setelah 4 karakter.
+class _CodeFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final raw = newValue.text.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final clipped = raw.length > 8 ? raw.substring(0, 8) : raw;
+    final deleting = newValue.text.length < oldValue.text.length;
+
+    var text = clipped;
+    if (clipped.length > 4) {
+      text = '${clipped.substring(0, 4)}-${clipped.substring(4)}';
+    } else if (clipped.length == 4 && !deleting) {
+      text = '$clipped-';
+    }
+
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }
